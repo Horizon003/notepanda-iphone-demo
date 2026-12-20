@@ -1,0 +1,44 @@
+name: Publish NotePanda iPhone demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['site.part-*', 'site.sha256']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and unpack the tested build
+        run: |
+          cat site.part-* > notepanda-iphone-web.tar.gz
+          sha256sum -c site.sha256
+          mkdir site
+          tar -xzf notepanda-iphone-web.tar.gz -C site
+          grep -F '<base href="/notepanda-iphone-demo/">' site/index.html
+          test -s site/main.dart.js
+          test -s site/demo/study-sample.pdf
+          test -s site/assets/assets/editor/browser-preview.html
+          test "$(cat site/source-commit.txt)" = '0c10cde523d925ba36d0e5b0e7cea7c82a28987e'
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish
