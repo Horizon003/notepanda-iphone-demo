@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['site.part-*', 'site.sha256']
+    paths: ['site.part-*', 'site.sha256', 'demo/**', '.github/workflows/publish.yml']
 permissions:
   contents: read
   pages: write
@@ -29,6 +29,18 @@ jobs:
           test -s site/demo/study-sample.pdf
           test -s site/assets/assets/editor/browser-preview.html
           test "$(cat site/source-commit.txt)" = '0c10cde523d925ba36d0e5b0e7cea7c82a28987e'
+      - name: Enable onboard and account screens in the demo
+        run: |
+          cp demo/demo-menu.js demo/demo-menu.css site/
+          node --check site/demo-menu.js
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('site/index.html')
+          s = p.read_text()
+          assert s.count('</head>') == 1 and '<base href="/notepanda-iphone-demo/">' in s
+          s = s.replace('</head>', '  <link rel="stylesheet" href="demo-menu.css">\n  <script src="demo-menu.js"></script>\n</head>', 1)
+          p.write_text(s)
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
